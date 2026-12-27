@@ -6,7 +6,7 @@
   2. 沒有設定時改用 git，沿用這台電腦／這個環境已有的 GitHub 權限
 時間一律用 TIMELOG_TZ（預設 Asia/Taipei）的當地時間。詳見 README.md。
 """
-import argparse, base64, calendar, datetime as dt, hashlib, json, os, random, subprocess, sys, tempfile, time, urllib.error, urllib.request, uuid
+import argparse, base64, calendar, datetime as dt, hashlib, json, os, random, re, subprocess, sys, tempfile, time, urllib.error, urllib.request, uuid
 from zoneinfo import ZoneInfo
 
 REPO = os.environ.get('TIMELOG_REPO', 'taoyuant3-clm/timelog-data')
@@ -209,11 +209,13 @@ def view(d, e, s=None, en=None):
     f = (lambda x: local(x).date().isoformat()) if e['allDay'] else (lambda x: local(x).strftime('%Y-%m-%dT%H:%M'))
     o = {'uid': e['uid'], 'title': e['title'], 'symbol': e.get('symbol', ''), 'start': f(s), 'end': f(en), 'allDay': e['allDay'],
          'label': d['labels'][e['color']], 'location': e.get('location', ''), 'notes': e.get('notes', ''), 'repeat': RNAME[e['repeat']],
-         'remind': None if e.get('reminder', NO_REM) in (None, NO_REM) else e['reminder'], 'attachments': [a['name'] for a in e.get('atts', [])]}
+         'remind': None if e.get('reminder', NO_REM) in (None, NO_REM) else e['reminder'], 'attachments': [a['name'] for a in e.get('atts', [])], 'pending': True if is_pending(e) else None}
     return {k: v for k, v in o.items() if v not in ('', None, [])}
 
 
-FIELDS = {'uid', 'title', 'start', 'end', 'label', 'location', 'notes', 'repeat', 'remind', 'symbol'}
+PEND = re.compile(r'^((?:（衝突副本）)*)[（(\[【]待定[）)\]】]\s*')
+is_pending = lambda e: not e['repeat'] and (e.get('symbol', '').startswith('⏳') or bool(PEND.match(e['title'])))
+FIELDS = {'pending', 'uid', 'title', 'start', 'end', 'label', 'location', 'notes', 'repeat', 'remind', 'symbol'}
 
 
 def fill(d, e, o):
@@ -261,6 +263,14 @@ def fill(d, e, o):
             e['reminder'] = -(h * 60 + m)
         else:
             e['reminder'] = int(r)
+    if o.get('pending') is not None:  # 日期待定：以標題開頭的（待定）記錄
+        e['title'] = PEND.sub(r'\1', e['title'])
+        if e.get('symbol', '').startswith('⏳'):
+            e['symbol'] = ''
+        if o['pending']:
+            e['title'] = '（待定）' + e['title']
+    if o.get('pending') and e['repeat']:
+        raise Err('重複事項不能設為日期待定')
     if not e['title'].strip():
         raise Err('需要 title')
 
@@ -349,6 +359,7 @@ def main():
         x.add_argument('--symbol', help='標題前的符號，例如 ⭐')
         x.add_argument('--repeat', choices=list(REPEAT))
         x.add_argument('--remind', help='開始前幾分鐘；全日事項可用 09:00 表示當天時間；none 取消')
+        x.add_argument('--pending', action=argparse.BooleanOptionalAction, help='日期待定：列在該月份的月曆下方；定了日期用 --no-pending')
     x = s.add_parser('add', help='新增一項')
     fields(x, True)
     x.add_argument('--uid', help='自訂編號；同一編號再次新增會變成更新')

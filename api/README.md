@@ -33,6 +33,7 @@ echo '[{"title":"A","start":"2027-01-05","uid":"plan-a"}]' | python3 timelog.py 
 | `label` | 標籤名稱（`labels` 可查）或 0–11 |
 | `repeat` | `none` `daily` `weekdays` `weekly` `biweekly` `monthly` `yearly` |
 | `remind` | 開始前幾分鐘；全日事項用 `09:00` 表示當天時間；`none` 取消 |
+| `pending` | 日期待定。`start` 填預計月份內任何一天（建議月底），會列在該月份的月曆下方。命令列用 `--pending`；日期定了用 `update <uid> --start … --no-pending` |
 | `uid` | 可自訂。同一 `uid` 再新增會變成更新，所以重跑不會重複 |
 
 ## 資料格式（自行開發時用）
