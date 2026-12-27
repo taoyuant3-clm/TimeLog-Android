@@ -72,6 +72,11 @@ const SYNC = {
     for (const p of keys) {
       this.set(`上傳附件 ${++n}/${keys.length}`); if (have.has('att/' + p)) { await clean([p]); continue; }
       const m = await idb('media', s => s.get(p));
+      if (m.b.size > PART) { // 大檔切塊，斷線或重開後由未傳的一塊繼續
+        await flush(); const N = Math.ceil(m.b.size / PART);
+        for (let i = 0; i < N; i++) { const path = partName(p, i + 1, N); if (have.has(path)) continue; if (this.dirty) throw new Stale(); this.set(`上傳附件 ${n}/${keys.length}（${Math.floor(100 * i / N)}%）`); const c = await b64(m.b.slice(i * PART, (i + 1) * PART)); try { head = await this.putOne(head, '同步附件（網頁）', {path, contents: c}); } finally { this.moved = true; } }
+        await clean([p]); continue;
+      }
       if (m.b.size > 2097152) { await flush(); head = await this.putOne(head, '同步附件（網頁）', {path: 'att/' + p, contents: await b64(m.b)}); await clean([p]); continue; }
       if (size + m.b.size > 614400) await flush(); batch.push({path: 'att/' + p, contents: await b64(m.b)}); size += m.b.size;
     }
@@ -98,7 +103,7 @@ const SYNC = {
       if (eb.length) await idb('events', s => eb.forEach(e => s.put(e))); if (dbx.length) await idb('deleted', s => dbx.forEach(d => s.put(d)));
       head = await this.pushMedia(head); if (this.head !== head && failed.size) { failed.clear(); this.onData(); }
       this.head = head; if (this.dirty) continue; return;
-    } catch (e) { this.dirty = true; if (!(e instanceof Stale)) throw e; await sleep(400 + Math.random() * 1200); }
+    } catch (e) { this.dirty = true; if (!(e instanceof Stale)) throw e; if (this.moved) { this.moved = false; k = 0; } await sleep(400 + Math.random() * 1200); }
     throw new Error('其他裝置正在同步，稍後再試');
   },
   async run() {
@@ -115,6 +120,8 @@ const SYNC = {
   }
 };
 class Stale extends Error { }
+/* 超過 PART 的附件存成 att/<檔名>.parts/001of012 */
+const PART = 8 << 20, MAX_ATT = 1024 * 1048576, partName = (p, i, n) => `att/${p}.parts/${String(i).padStart(3, '0')}of${String(n).padStart(3, '0')}`;
 /* 同一瀏覽器開了兩個分頁時，先讀回另一個分頁存下的改動 */
 async function rereadLocal() {
   let n = 0; const ev = await idb('events', s => s.getAll()), del = await idb('deleted', s => s.getAll());
@@ -131,7 +138,14 @@ const urls = new Map(), failed = new Set();
 async function attBlob(a) {
   const m = await idb('media', s => s.get(a.path)); if (m) return m.b;
   if (!SYNC.cfg().token || !okPath(a.path)) throw new Error('附件還未同步到這台裝置');
-  const raw = await (await SYNC.gh('GET', '/contents/att/' + encodeURIComponent(a.path), null, true)).blob(), b = new Blob([raw], {type: a.mime || ''});
+  const get = async p => (await SYNC.gh('GET', '/contents/' + p, null, true)).blob(); let raw;
+  try { raw = [await get('att/' + encodeURIComponent(a.path))]; } catch (e) {
+    if (e.status !== 404) throw e;
+    const l = (await (await SYNC.gh('GET', `/contents/att/${encodeURIComponent(a.path)}.parts`)).json()).map(x => x.name).filter(x => /^\d+of\d+$/.test(x)), N = +(l[0] || '').split('of')[1];
+    if (!N || l.length < N) throw new Error('附件還在上傳中'); raw = [];
+    for (let i = 1; i <= N; i++) { attBlob.on?.(Math.floor(100 * (i - 1) / N)); raw.push(await get(partName(a.path, i, N))); }
+  }
+  const b = new Blob(raw, {type: a.mime || ''});
   await idb('media', s => s.put({b}, a.path)); return b;
 }
 function attUrl(a) { if (!urls.has(a.path)) urls.set(a.path, attBlob(a).then(b => URL.createObjectURL(b)).catch(e => { urls.delete(a.path); failed.add(a.path); throw e; })); return urls.get(a.path); }
