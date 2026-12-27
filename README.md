@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 7.0+">
 </p>
 
-<p align="center"><b><a href="../../releases/latest">⬇ 下載 Android APK</a></b> · <a href="#english">English</a></p>
+<p align="center"><b><a href="../../releases/latest">⬇ 下載 Android APK</a></b> · <a href="https://taoyuant3-clm.github.io/TimeLog-Android/">🌐 網頁版</a> · <a href="#english">English</a></p>
 
 # 時記曆 TimeLog
 
@@ -32,6 +32,14 @@
 2. 手機開啟下載的檔案 → 允許「安裝不明來源的應用程式」→ 安裝
 3. 第一次設定提醒時，請允許通知權限
 4. 之後有新版，直接下載覆蓋安裝，資料會保留
+
+## 網頁版
+
+電腦、手機瀏覽器都能用：<https://taoyuant3-clm.github.io/TimeLog-Android/>。可以「安裝」成獨立視窗，離線也能開。
+
+- 匯入／匯出 `.ics`（Google、Apple、Outlook 通用）和 `.json` 完整備份，匯入前先預覽，重複的不會再加
+- 想在多部裝置同步，可設定自己的 GitHub 私人倉庫；資料只在你的裝置和你的倉庫
+- 程式讀寫行程：見 [API 說明](api/README.md)
 
 ## 喜歡的話
 
