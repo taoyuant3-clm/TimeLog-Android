@@ -11,6 +11,16 @@ const javaHash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.
 const legacyUid = o => 'v1-' + (o.created || 0) + '-' + (javaHash((o.title || '') + String(o.start || 0)) >>> 0).toString(16);
 const dispTitle = e => ((e.symbol ? e.symbol + ' ' : '') + (e.title || (e.symbol ? '' : '(無標題)'))).trim();
 
+/* 日期待定：標題以（待定）開頭，或符號為 ⏳。沿用現有欄位，舊版本和 .ics 都能保留。 */
+const PEND = /^((?:（衝突副本）)*)[（(\[【]待定[）)\]】]\s*/;
+const isPending = e => !e.repeat && (String(e.symbol || '').startsWith('⏳') || PEND.test(e.title || ''));
+const plainTitle = e => (e.symbol && !e.symbol.startsWith('⏳') ? e.symbol + ' ' : '') + ((e.title || '').replace(PEND, '$1').trim() || '（無標題）');
+const pendMonth = e => { const a = new Date(e.start), b = new Date(e.end), y = a.getFullYear(), s = `${y}年${a.getMonth() + 1}月`; return y === b.getFullYear() ? a.getMonth() === b.getMonth() ? s : `${s}–${b.getMonth() + 1}月` : `${s}–${b.getFullYear()}年${b.getMonth() + 1}月`; };
+function pendingIn(events, y, m, now = new Date()) { // 本月另外包括過了預計月份仍未定的
+  const from = new Date(y, m, 1).getTime(), to = new Date(y, m + 1, 1).getTime(), cur = now.getFullYear() === y && now.getMonth() === m;
+  return [...events].filter(e => isPending(e) && e.start < to && (cur || effEnd(e, e.start) > from)).sort((a, b) => a.start - b.start || (a.uid < b.uid ? -1 : 1));
+}
+
 function normEvent(o) {
   const n = (v, d) => { v = Number(v); return Number.isFinite(v) ? v : d; };
   const e = {uid: String(o.uid || '') || legacyUid(o), title: String(o.title || ''), symbol: String(o.symbol || ''), color: Math.min(NCOL - 1, Math.max(0, n(o.color, 0) | 0)),
