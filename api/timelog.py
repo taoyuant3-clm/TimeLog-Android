@@ -11,7 +11,16 @@ from zoneinfo import ZoneInfo
 
 REPO = os.environ.get('TIMELOG_REPO', 'taoyuant3-clm/timelog-data')
 API = os.environ.get('TIMELOG_API', 'https://api.github.com')
-TZ = ZoneInfo(os.environ.get('TIMELOG_TZ', 'Asia/Taipei'))
+_tz = os.environ.get('TIMELOG_TZ', 'Asia/Taipei')
+try:
+    TZ = ZoneInfo(_tz)
+except Exception:  # Windows 沒有內建時區資料
+    if _tz not in ('Asia/Taipei', 'Asia/Hong_Kong'):
+        sys.exit('錯誤：這台電腦沒有時區資料，請先執行 pip install tzdata')
+    TZ = dt.timezone(dt.timedelta(hours=8))
+for _f in (sys.stdin, sys.stdout, sys.stderr):
+    if hasattr(_f, 'reconfigure'):
+        _f.reconfigure(encoding='utf-8')
 NO_REM = -2147483648
 REPEAT = {'none': 0, 'daily': 1, 'weekly': 2, 'monthly': 3, 'yearly': 4, 'biweekly': 5, 'weekdays': 6}
 RNAME = {v: k for k, v in REPEAT.items()}
