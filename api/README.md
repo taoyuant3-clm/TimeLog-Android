@@ -37,7 +37,7 @@ echo '[{"title":"A","start":"2027-01-05","uid":"plan-a"}]' | python3 timelog.py 
 
 ## 資料格式（自行開發時用）
 
-倉庫內 `data.json`：`{"app":"timelog","version":3,"labels":[…],"labelsUpdated":ms,"events":[…],"deleted":[{"uid","at","event"}]}`，附件在 `att/`。直接修改時要：
+倉庫內 `data.json`：`{"app":"timelog","version":3,"labels":[…],"labelsUpdated":ms,"events":[…],"deleted":[{"uid","at","event"}]}`，附件在 `att/`；超過 8 MB 的切成 `att/<檔名>.parts/001of012` 等多塊。直接修改時要：
 
 1. 帶上讀取時的 blob `sha` 寫入（`PUT /contents/data.json`），409 就重讀再做。
 2. 每次修改把該項 `updated` 設為 `max(現在, 原值+1)`。
